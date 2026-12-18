@@ -49,8 +49,46 @@ struct PermissionView: View {
 struct PermissionContentView: View {
     @Environment(\.openURL) private var openURL
 
-    private let settingsString: String = "x-apple.systempreferences:com.apple.preference"
-    private let privacyString: String = ".security?Privacy"
+    /// System Settings panes. The legacy pane ID works on macOS 13 through 27.3.
+    /// The suffix cases are appended to `privacy` to make the full URL.
+    private enum SettingsPane: String {
+        case privacy = "x-apple.systempreferences:com.apple.preference.security?Privacy"
+        /// On macOS 27.3+ this opens "System & App Protection Override".
+        case accessibilitySuffix = "_Accessibility"
+        case inputMonitoringSuffix = "_ListenEvent"
+
+        var url: URL? {
+            switch self {
+            case .privacy:
+                URL(string: self.rawValue)
+            case .accessibilitySuffix, .inputMonitoringSuffix:
+                URL(string: Self.privacy.rawValue + self.rawValue)
+            }
+        }
+    }
+
+    /// On macOS 27.3+ users cannot add an app to Accessibility manually.
+    /// Apps without "an entitlement to provide assistive technologies"
+    /// must use "System & App Protection Override".
+    /// Accessibility access is renamed System & App Protection Override
+    /// in System Settings for apps that do not have an entitlement to
+    /// provide assistive technologies.
+    /// See: https://support.apple.com/en-us/148830
+    private let a11yKey: String.LocalizationValue = {
+        let override = OperatingSystemVersion(majorVersion: 27, minorVersion: 3, patchVersion: 0)
+        return ProcessInfo.processInfo.isOperatingSystemAtLeast(override) ? "macos_27.3" : "a11y"
+    }()
+
+    /// "Add SaneSideButtons to <Accessibility> & <Input Monitoring>", where each pane name is a link.
+    private var addToText: AttributedString {
+        var a11y = AttributedString(localized: self.a11yKey)
+        a11y.link = SettingsPane.accessibilitySuffix.url
+        a11y.underlineStyle = .single
+        var inputMonitoring = AttributedString(localized: "input_monitoring")
+        inputMonitoring.link = SettingsPane.inputMonitoringSuffix.url
+        inputMonitoring.underlineStyle = .single
+        return AttributedString(localized: "add_to \(a11y) \(inputMonitoring)")
+    }
 
     var body: some View {
         VStack {
@@ -73,8 +111,11 @@ struct PermissionContentView: View {
                 }
                 GridRow {
                     Button {
-                        if let url = URL(string: self.settingsString) {
-                            self.openURL(url)
+                        // The bare "x-apple.systempreferences:" URL opens nothing on macOS 27.3.
+                        if let url = NSWorkspace.shared.urlForApplication(
+                            withBundleIdentifier: "com.apple.systempreferences"
+                        ) {
+                            NSWorkspace.shared.openApplication(at: url, configuration: .init())
                         }
                     } label: {
                         HStack {
@@ -91,7 +132,7 @@ struct PermissionContentView: View {
                     }.buttonStyle(.plain)
 
                     Button {
-                        if let url = URL(string: self.settingsString + self.privacyString) {
+                        if let url = SettingsPane.privacy.url {
                             self.openURL(url)
                         }
                     } label: {
@@ -108,24 +149,18 @@ struct PermissionContentView: View {
                         )
                     }.buttonStyle(.plain)
 
-                    Button {
-                        if let url = URL(string: self.settingsString + self.privacyString) {
-                            self.openURL(url)
-                        }
-                    } label: {
-                        HStack {
-                            Image(systemName: "keyboard.badge.eye.fill")
-                            Text("add_to \(Text("a11y").underline()) \(Text("input_monitoring").underline())")
-                                .font(.body)
-                                .multilineTextAlignment(.center)
-                        }
-                        .padding(10)
-                        .background(
-                            RoundedRectangle(cornerRadius: 24)
-                                .fill(.thinMaterial)
-                                .shadow(radius: 2)
-                        )
-                    }.buttonStyle(.plain)
+                    HStack {
+                        Image(systemName: "keyboard.badge.eye.fill")
+                        Text(self.addToText)
+                            .font(.body)
+                            .multilineTextAlignment(.center)
+                    }
+                    .padding(10)
+                    .background(
+                        RoundedRectangle(cornerRadius: 24)
+                            .fill(.thinMaterial)
+                            .shadow(radius: 2)
+                    )
                 }.frame(width: 180, height: 90)
             }
         }

@@ -26,4 +26,5 @@
 "privacy" = "Privacy & Security";
 "add_to %@ %@" = "Add SaneSideButtons to %@ & %@";
 "a11y" = "Accessibility";
+"macos_27.3" = "System & App Protection Override";
 "input_monitoring" = "Input Monitoring";
