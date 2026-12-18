@@ -26,4 +26,5 @@
 "privacy" = "隐私与安全性";
 "add_to %@ %@" = "添加 SaneSideButtons 到 %@ & %@";
 "a11y" = "辅助功能";
+"macos_27.3" = "系统与 App 保护覆盖";
 "input_monitoring" = "输入监控";

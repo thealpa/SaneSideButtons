@@ -190,11 +190,18 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @discardableResult
     private func getEventPermission() -> Bool {
-        if !CGPreflightListenEventAccess() {
+        // Listen access: Input Monitoring.
+        let canListen = CGPreflightListenEventAccess()
+        if !canListen {
             CGRequestListenEventAccess()
-            return false
         }
-        return true
+        // Post access: required for a .defaultTap that consumes events.
+        // On macOS 27.3+ the user grants this in "System & App Protection Override".
+        let canPost = CGPreflightPostEventAccess()
+        if !canPost {
+            CGRequestPostEventAccess()
+        }
+        return canListen && canPost
     }
 
     @objc
